@@ -52,4 +52,9 @@ class ElectionParty extends Model
     {
         return $this->hasMany(PartyResult::class);
     }
+
+    public function party()
+    {
+        return $this->belongsTo(Party::class);
+    }
 }

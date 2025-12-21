@@ -79,7 +79,7 @@ class ImportParties extends Command
      */
     private function getFilePrefix(Election $election): string
     {
-        return $this->filePrefixes[$election->data_prefix] 
+        return $this->filePrefixes[$election->data_prefix]
             ?? substr($election->data_prefix, 0, -4); // fallback: remove year
     }
 
@@ -163,7 +163,7 @@ class ImportParties extends Command
         foreach ($registryNumbers as $registryNumber) {
             // Check if party already exists - don't overwrite existing data
             $existingParty = Party::where('registry_number', $registryNumber)->first();
-            
+
             if ($existingParty) {
                 // Party already in registry, skip to preserve original name
                 $bar->advance();

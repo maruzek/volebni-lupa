@@ -21,6 +21,8 @@ class District extends Model
         'city_district_code',    // kod_mco
         'city_district_name',    // naz_mco
         'district_code',
+        'district_number',
+        'identifier',
         'geometry',
     ];
 

@@ -184,6 +184,7 @@ class ImportGeoJson extends Command
         }
 
         $bar = $this->output->createProgressBar($total);
+        $this->newLine(1);
         $parser = app(GeojsonParser::class);
 
         $chunks = array_chunk($features, 500);
@@ -218,24 +219,56 @@ class ImportGeoJson extends Command
             return;
         }
 
-        // Parse geometry using Magellan
         $geometry = $parser->parse(json_encode($geometryData));
+
+        // Normalize codes (treat whitespace as empty)
+        $municipalityCode = trim((string) ($props['kod_obec'] ?? ''));
+        $municipalityName = trim((string) ($props['naz_obec'] ?? ''));
+
+        $cityDistrictCodeRaw = trim((string) ($props['kod_mco'] ?? ''));
+        $cityDistrictCode = $cityDistrictCodeRaw !== '' ? $cityDistrictCodeRaw : null;
+
+        $cityDistrictNameRaw = trim((string) ($props['naz_mco'] ?? ''));
+        $cityDistrictName = $cityDistrictNameRaw !== '' ? $cityDistrictNameRaw : null;
+
+        // Pairing municipality code: prefer MCO when present (statutory cities)
+        $pairingMunicipalityCode = $cityDistrictCode ?? $municipalityCode;
+        $pairingMunicipalityCode = trim((string) $pairingMunicipalityCode);
+        if ($pairingMunicipalityCode === '') {
+            $pairingMunicipalityCode = null;
+        }
+
+        // District number used by results CSV (OKRSEK)
+        $districtNumberRaw = trim((string) ($props['cislo'] ?? ''));
+        $districtNumber = $districtNumberRaw !== '' ? ltrim($districtNumberRaw, '0') : null;
+        if ($districtNumber === '') {
+            $districtNumber = '0';
+        }
+
+        // Only build identifier when both parts are valid
+        $identifier = ($pairingMunicipalityCode !== null && $districtNumber !== null)
+            ? "{$pairingMunicipalityCode}-{$districtNumber}"
+            : null;
 
         District::create([
             'election_id' => $election->id,
-            // Region/county will be populated from results import
+
+            'municipality_code' => $municipalityCode,
+            'municipality_name' => $municipalityName,
+
+            'city_district_code' => $cityDistrictCode,
+            'city_district_name' => $cityDistrictName,
+
+            'district_code' => (string) ($props['kod'] ?? $props['objectid'] ?? uniqid()),
+
+            'district_number' => $districtNumber,
+            'identifier' => $identifier,
+
             'region_code' => '',
             'region_name' => '',
             'county_code' => '',
             'county_name' => '',
-            // Municipality from GeoJSON
-            'municipality_code' => (string) ($props['kod_obec'] ?? ''),
-            'municipality_name' => $props['naz_obec'] ?? '',
-            // City district (MCO) for Prague, Brno, etc.
-            'city_district_code' => !empty($props['kod_mco']) ? (string) $props['kod_mco'] : null,
-            'city_district_name' => !empty($props['naz_mco']) ? $props['naz_mco'] : null,
-            // District identifier
-            'district_code' => (string) ($props['kod'] ?? $props['objectid'] ?? uniqid()),
+
             'geometry' => $geometry,
         ]);
     }
