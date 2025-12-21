@@ -1,14 +1,16 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ConfigFormData } from '@/types/ConfigFormData';
+import { Election } from '@/types/Election';
 import { useForm, usePage } from '@inertiajs/react';
 import WinnersForm from './WinnersForm';
 
 export const ViewConfig = () => {
-    const { elections } = usePage<{ elections: any[] }>().props;
+    const { elections } = usePage<{ elections: Election[] }>().props;
     const { data, setData, get, processing, transform } = useForm({
         election_id: '',
         mode: 'winner',
         selected_locations: [] as string[],
-    });
+    } as ConfigFormData);
 
     transform((data) => ({
         ...data,
@@ -17,7 +19,6 @@ export const ViewConfig = () => {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        // We use 'get' because this is a search/filter action
         get('mapa');
     };
     return (
@@ -41,6 +42,13 @@ export const ViewConfig = () => {
                         processing={processing}
                         handleSubmit={handleSubmit}
                     />
+                    {/* <BaseModeForm
+                        elections={elections}
+                        data={data}
+                        setData={setData}
+                        processing={processing}
+                        handleSubmit={handleSubmit}
+                    /> */}
                 </TabsContent>
                 <TabsContent value="blend">
                     Change your password here.
