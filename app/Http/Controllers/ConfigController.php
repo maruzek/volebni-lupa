@@ -8,35 +8,14 @@ use Inertia\Inertia;
 
 class ConfigController extends Controller
 {
-    public function index(Request $request)
+    public function index()
     {
         $elections = DB::table('elections')->get();
-        // $locations = DB::table('districts')
-        //     ->select('municipality_name', 'city_district_name')
-        //     ->distinct()
-        //     ->orderBy('municipality_name')
-        //     ->orderBy('city_district_name')
-        //     ->get()
-        //     ->map(function ($item) {
-        //         // If there is a city district (like Praha 1), show both or just the district
-        //         // Adjust this logic based on how you want it displayed in the UI
-        //         $name = $item->city_district_name
-        //             ? "{$item->municipality_name} - {$item->city_district_name}"
-        //             : $item->municipality_name;
-
-        //         return [
-        //             'label' => $name,
-        //             'municipality' => $item->municipality_name,
-        //             'district' => $item->city_district_name,
-        //         ];
-        //     });
-
-        // dd($locations[0]);
 
         return Inertia::render('ViewConfigPage', ["elections" => $elections]);
     }
 
-    public function search(Request $request)
+    public function searchDistricts(Request $request)
     {
         $search = $request->query('q');
 
@@ -48,10 +27,7 @@ class ConfigController extends Controller
             ->select('municipality_name', 'city_district_name')
             ->where('municipality_name', 'ILIKE', "%{$search}%")
             ->orWhere('city_district_name', 'ILIKE', "%{$search}%")
-            // ->distinct()
             ->groupBy('municipality_name', 'city_district_name')
-            // ->orderBy('municipality_name')
-            // ->orderBy('city_district_name')
             ->orderByRaw("substring(city_district_name from '^([^0-9]+)')") // Sort by text part
             ->orderByRaw("COALESCE(substring(city_district_name from '([0-9]+)')::integer, 0)") // Sort by number part
             ->orderBy('municipality_name')
@@ -63,10 +39,36 @@ class ConfigController extends Controller
                     : $item->municipality_name;
 
                 return [
-                    'value' => $name, // Unique identifier
+                    'value' => $name,
+                    'label' => $name,
                 ];
             });
 
         return response()->json($locations);
+    }
+
+    public function searchParties(Request $request)
+    {
+        $search = $request->query('q');
+
+        if (strlen($search) < 2) {
+            return response()->json([]);
+        }
+
+        $parties = DB::table('parties')
+            ->select('id', 'name', 'abbreviation')
+            ->where('name', 'ILIKE', "%{$search}%")
+            ->orWhere('abbreviation', 'ILIKE', "%{$search}%")
+            ->orderBy('name')
+            ->limit(10)
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'value' => $item->id, // Unique identifier
+                    'label' => "{$item->name} ({$item->abbreviation})", // Display name
+                ];
+            });
+
+        return response()->json($parties);
     }
 }

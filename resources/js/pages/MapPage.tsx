@@ -37,6 +37,25 @@ const MapPage = ({ districts, election, mode }: MapPageProps) => {
     const geoJsonRef = useRef<LeafletGeoJSON | null>(null);
     console.log(districts, election, mode);
 
+    const { minPercentage, maxPercentage } = useMemo(() => {
+        if (mode !== 'blend' || !districts || districts.length === 0) {
+            return { minPercentage: 0, maxPercentage: 0 };
+        }
+
+        const percentages = districts
+            .map((d) => (d as any).blend_stats?.percentage)
+            .filter((p: number | undefined) => p !== undefined) as number[];
+
+        if (percentages.length === 0) {
+            return { minPercentage: 0, maxPercentage: 0 };
+        }
+
+        return {
+            minPercentage: Math.min(...percentages),
+            maxPercentage: Math.max(...percentages),
+        };
+    }, [districts, mode]);
+
     const geoJsonData = useMemo(() => {
         if (!districts || districts.length === 0) return null;
 
@@ -49,6 +68,8 @@ const MapPage = ({ districts, election, mode }: MapPageProps) => {
                     ? stringToColor(winner.election_party.name)
                     : '#cccccc');
 
+            const blendStats = (district as any).blend_stats;
+
             return {
                 type: 'Feature',
                 geometry: district.geometry,
@@ -58,6 +79,7 @@ const MapPage = ({ districts, election, mode }: MapPageProps) => {
                     winner_name: winner?.election_party?.name || 'Bez hlasů',
                     winner_votes: winner?.votes || 0,
                     winner_color: color,
+                    blend_stats: blendStats,
                 },
             } as Feature;
         });
@@ -90,6 +112,38 @@ const MapPage = ({ districts, election, mode }: MapPageProps) => {
     };
 
     const styleFeature: StyleFunction = (feature?: Feature) => {
+        if (mode === 'blend') {
+            const percentage =
+                feature?.properties?.blend_stats?.percentage || 0;
+            const MIN_OPACITY = 0.3;
+            const MAX_OPACITY = 0.7;
+
+            let fillOpacity = MIN_OPACITY;
+
+            if (maxPercentage > minPercentage) {
+                fillOpacity =
+                    MIN_OPACITY +
+                    ((percentage - minPercentage) /
+                        (maxPercentage - minPercentage)) *
+                        (MAX_OPACITY - MIN_OPACITY);
+            } else if (maxPercentage > 0) {
+                fillOpacity =
+                    MIN_OPACITY +
+                    (percentage / 100) * (MAX_OPACITY - MIN_OPACITY);
+            }
+
+            fillOpacity = Math.max(
+                MIN_OPACITY,
+                Math.min(MAX_OPACITY, fillOpacity),
+            );
+
+            return {
+                fillColor: '#ff0000', // Or a dynamic color based on the party selection
+                fillOpacity: fillOpacity,
+                weight: 1,
+                color: 'white',
+            };
+        }
         return {
             fillColor: feature?.properties?.winner_color || '#cccccc',
             weight: 1,
@@ -101,16 +155,25 @@ const MapPage = ({ districts, election, mode }: MapPageProps) => {
 
     const onEachFeature = (feature: Feature, layer: Layer) => {
         const p = feature.properties;
-        if (p) {
-            layer.bindTooltip(
-                `
-                <div class="font-bold">${p.name}</div>
-                <div>${p.winner_name}</div>
-                <div class="text-xs text-gray-500">${p.winner_votes} hlasů</div>
-            `,
-                { sticky: true },
-            );
+        if (!p) return;
+
+        let content = `<div class="font-bold mb-1">${p.name}</div>`;
+
+        if (mode === 'blend' && p.blend_stats) {
+            content += `
+                <div class="text-sm">Zisk vybraných: <span class="font-bold">${p.blend_stats.percentage} %</span></div>
+                <div class="text-xs text-gray-500 mt-1">
+                    ${p.blend_stats.votes} z ${p.blend_stats.valid_votes} hlasů
+                </div>
+            `;
+        } else {
+            content += `
+                <div class="text-sm">${p.winner_name}</div>
+                <div class="text-xs text-gray-500 mt-1">${p.winner_votes} hlasů</div>
+            `;
         }
+
+        layer.bindTooltip(content, { sticky: true, className: 'p-2' });
     };
 
     return (
