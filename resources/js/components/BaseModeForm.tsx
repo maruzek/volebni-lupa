@@ -11,7 +11,7 @@ import { Button } from './ui/button';
 import { ConfigFormData } from '@/types/ConfigFormData';
 import { Election } from '@/types/Election';
 import { useEffect, useState } from 'react';
-import DistrictSelector from './DistrictSelector';
+import CommandTest from './CommandTest';
 import ElectionSelector from './ElectionSelector';
 
 type BaseModeFormProps = {
@@ -86,7 +86,15 @@ const BaseModeForm = ({
                         setData={setData}
                     />
 
-                    <DistrictSelector
+                    {/* <DistrictSelector
+                        search={searchQuery}
+                        setSearch={setSearchQuery}
+                        data={data}
+                        setData={setData}
+                        setResults={setSearchResults}
+                        results={searchResults}
+                    /> */}
+                    <CommandTest
                         search={searchQuery}
                         setSearch={setSearchQuery}
                         data={data}
